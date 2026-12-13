@@ -884,6 +884,9 @@ static const struct plugin_api rockbox_api = {
 #ifdef HAVE_DISK_STORAGE
     STORAGE_FUNCTION(get_ssd_mode),
 #endif
+#if defined(HAVE_LCD_ENABLE) || defined(HAVE_LCD_SLEEP)
+    lcd_active,
+#endif
 };
 
 static int plugin_buffer_handle;

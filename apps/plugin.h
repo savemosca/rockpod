@@ -186,7 +186,8 @@ int plugin_open(const char *plugin, const char *parameter);
  * silently misread every action from ACTION_TREE_ROOT_INIT onward --
  * wrong keymaps in every plugin, with no diagnostic, for anyone who
  * updated rockbox.ipod without also updating .rockbox/rocks/. */
-#define PLUGIN_API_VERSION 281
+/* 282: added storage_get_ssd_mode() and lcd_active(). */
+#define PLUGIN_API_VERSION 282
 
 /* 239 Marks the removal of ARCHOS HWCODEC and CHARCELL */
 
@@ -1045,6 +1046,9 @@ struct plugin_api {
 #endif
 #ifdef HAVE_DISK_STORAGE
     bool (*storage_get_ssd_mode)(void);
+#endif
+#if defined(HAVE_LCD_ENABLE) || defined(HAVE_LCD_SLEEP)
+    bool (*lcd_active)(void);
 #endif
 };
 
