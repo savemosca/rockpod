@@ -150,6 +150,8 @@ static inline bool ata_power_off_timed_out(void)
 #endif
 }
 
+#include "ata-common.c"
+
 #if defined(ATA_SSD_MODE) && defined(HAVE_ATA_POWER_OFF)
 static inline bool ata_ssd_power_off_due(void)
 {
@@ -157,11 +159,10 @@ static inline bool ata_ssd_power_off_due(void)
 #ifdef HAVE_BACKLIGHT
            !is_backlight_on(true) &&
 #endif
+           (canflush || ata_disk_can_sleep()) &&
            TIME_AFTER(current_tick, ssd_sleep_tick + ATA_SSD_POWER_OFF_TIMEOUT);
 }
 #endif
-
-#include "ata-common.c"
 
 #ifndef ATA_TARGET_POLLING
 static ICODE_ATTR int wait_for_bsy(void)
@@ -298,7 +299,8 @@ static int ata_perform_flush_cache(void)
 
     ATA_OUT8(ATA_COMMAND, cmd);
 
-    if (!wait_for_rdy()) {
+    if (!wait_for_rdy() ||
+        (ATA_IN8(ATA_ALT_STATUS) & (STATUS_ERR | STATUS_DF))) {
         DEBUGF("ata_perform_flush_cache() - CMD failed\n");
         return -2;
     }
@@ -308,12 +310,10 @@ static int ata_perform_flush_cache(void)
 
 int ata_flush(void)
 {
-    if (ata_state >= ATA_SPINUP) {
-        mutex_lock(&ata_mutex);
-        ata_perform_flush_cache();
-        mutex_unlock(&ata_mutex);
-    }
-    return 0;
+    mutex_lock(&ata_mutex);
+    int rc = ata_state >= ATA_SPINUP ? ata_perform_flush_cache() : 0;
+    mutex_unlock(&ata_mutex);
+    return rc;
 }
 
 static ICODE_ATTR int wait_for_start_of_transfer(void)
@@ -731,6 +731,22 @@ bool ata_get_ssd_mode(void)
     return ssd_mode;
 #else
     return false;
+#endif
+}
+
+void ata_prepare_shutdown(void)
+{
+#ifdef ATA_SSD_MODE
+    mutex_lock(&ata_mutex);
+    if (ssd_mode && ata_disk_can_sleep()) {
+        /* An active device now takes the regular flush and STANDBY path. */
+        ssd_mode = false;
+        if (ssd_idle && ata_state == ATA_SLEEPING) {
+            ata_perform_sleep();
+            ssd_idle = false;
+        }
+    }
+    mutex_unlock(&ata_mutex);
 #endif
 }
 
@@ -1378,6 +1394,10 @@ int ata_event(long id, intptr_t data)
     }
     else if (id == Q_STORAGE_SLEEP) {
         last_disk_activity = current_tick - sleep_timeout + HZ / 5;
+#ifdef ATA_SSD_MODE
+        /* Posted on backlight-off, which restarts the power-off delay */
+        ssd_sleep_tick = current_tick;
+#endif
     }
 #ifdef ATA_SSD_MODE
     else if (id == Q_STORAGE_PRE_WAKE) {

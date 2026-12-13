@@ -1086,8 +1086,6 @@ static void audio_update_filebuf_watermark(int seconds)
     size_t bytes = 0;
 
 #ifdef HAVE_DISK_STORAGE
-    int spinup = storage_spinup_time();
-
     if (seconds == 0)
     {
         /* By current setting */
@@ -1107,14 +1105,11 @@ static void audio_update_filebuf_watermark(int seconds)
         }
     }
 
-    if (storage_get_ssd_mode())
-        seconds += 1; /* no spin-up, at most a power-on and reset */
-    else if (spinup)
-        seconds += (spinup / HZ) + 1;
+    int spinup = storage_spinup_time();
+    if (spinup > 0)
+        seconds += spinup / HZ + 1;
     else
-        seconds += 5;
-
-    seconds += buffer_margin;
+        seconds += storage_get_ssd_mode() ? 1 : 5;
 #else
     /* flash storage */
     seconds = 1;

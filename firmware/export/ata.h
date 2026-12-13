@@ -230,6 +230,8 @@ int ata_flush(void);
 void ata_set_storage_mode(int mode);
 /* Returns true if SSD-optimized behavior is active */
 bool ata_get_ssd_mode(void);
+/* Make sure the device gets STANDBY before shutdown cuts its power */
+void ata_prepare_shutdown(void);
 
 #ifdef HAVE_ATA_DMA
 /* Returns current DMA mode */

@@ -1043,6 +1043,9 @@ void shutdown_hw(enum shutdown_type sd_type)
         storage_flush();
 #endif
 
+#if (CONFIG_STORAGE & STORAGE_ATA) && (CONFIG_PLATFORM & PLATFORM_NATIVE)
+        ata_prepare_shutdown();
+#endif
         if (storage_disk_is_active())
             storage_spindown(1);
     }
